@@ -34,10 +34,32 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 14px;
+    direction: ltr;
   }
   .logo-img {
-    height: 42px;
-    width: auto;
+    display: block;
+    width: 240px;
+    max-width: 100%;
+    height: auto;
+  }
+  .header-brand {
+    display: block;
+    flex: 0 1 240px;
+    min-width: 0;
+  }
+  .header-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  html[dir="rtl"] .header-actions { direction: rtl; }
+  @media (max-width: 600px) {
+    header { flex-wrap: wrap; padding: 10px 14px; gap: 8px; }
+    .header-brand { flex: 0 0 190px; max-width: 100%; }
+    .header-actions { justify-content: flex-start; }
   }
   .lang-toggle {
     background: var(--yellow);
@@ -210,8 +232,8 @@
 </head>
 <body>
 <header>
-  <img src="imagine_images/CYDvc.jpg" alt="SickPick.org logo" class="logo-img">
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a class="btn btn-primary" style="padding:8px 14px;font-size:.9rem" href="#community" data-en="Community Forum" data-es="Foro comunitario">Community Forum</a><label for="sp-language" class="sp-language-label">Language</label><select class="lang-toggle" id="sp-language" aria-label="Language"></select></div>
+  <a class="header-brand" href="/" aria-label="SickPick.org"><img src="/assets/sickpick-logo.webp" alt="SickPick.org logo" class="logo-img" width="1000" height="215"></a>
+  <div class="header-actions"><a class="btn btn-primary" style="padding:8px 14px;font-size:.9rem" href="#community" data-en="Community Forum" data-es="Foro comunitario">Community Forum</a><label for="sp-language" class="sp-language-label">Language</label><select class="lang-toggle" id="sp-language" aria-label="Language"></select></div>
 </header>
 
 <div class="hero">
