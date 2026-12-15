@@ -1,0 +1,27 @@
+name: SickPick live browser QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tests/browser-live.py
+      - .github/workflows/browser-live.yml
+permissions:
+  contents: read
+concurrency:
+  group: sickpick-live-browser-qa
+  cancel-in-progress: false
+jobs:
+  browser-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SICKPICK_TEST_LIVE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python -u tests/browser-live.py
