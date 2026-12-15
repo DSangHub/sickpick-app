@@ -205,12 +205,13 @@
     .mock-grid { grid-template-columns: 1fr; }
     .hero h1 { font-size: 2.1rem; }
   }
+  .lang-toggle {max-width: 150px;} .sp-language-label{font-size:.85rem;}
 </style>
 </head>
 <body>
 <header>
   <img src="imagine_images/CYDvc.jpg" alt="SickPick.org logo" class="logo-img">
-  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a class="btn btn-primary" style="padding:8px 14px;font-size:.9rem" href="#community" data-en="Community Forum" data-es="Foro comunitario">Community Forum</a><button class="lang-toggle" id="langBtn">ES</button></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a class="btn btn-primary" style="padding:8px 14px;font-size:.9rem" href="#community" data-en="Community Forum" data-es="Foro comunitario">Community Forum</a><label for="sp-language" class="sp-language-label">Language</label><select class="lang-toggle" id="sp-language" aria-label="Language"></select></div>
 </header>
 
 <div class="hero">
@@ -348,8 +349,8 @@
       <span data-en="Workers sorted by distance from your location." data-es="Trabajadores ordenados por distancia desde tu ubicación.">Workers sorted by distance from your location.</span>
     </div>
     <div class="feature">
-      <strong data-en="Spanish Toggle" data-es="Interruptor de español">Spanish Toggle</strong>
-      <span data-en="Full site in English or Spanish." data-es="Sitio completo en inglés o español.">Full site in English or Spanish.</span>
+      <strong data-en="Language Selector" data-es="Selector de idioma">Language Selector</strong>
+      <span data-en="Choose your preferred interface language." data-es="Elige tu idioma preferido para la interfaz.">Choose your preferred interface language.</span>
     </div>
     <div class="feature">
       <strong data-en="Yellow Tag Board" data-es="Tablero de etiquetas amarillas">Yellow Tag Board</strong>
@@ -369,16 +370,6 @@
   <p style="margin-top:8px;">Direct matching. No high staffing markups.</p>
 </footer>
 
-<script>
-  const btn = document.getElementById('langBtn');
-  let lang = 'en';
-  btn.addEventListener('click', () => {
-    lang = lang === 'en' ? 'es' : 'en';
-    btn.textContent = lang === 'en' ? 'ES' : 'EN';
-    document.querySelectorAll('[data-en]').forEach(el => {
-      el.innerHTML = el.getAttribute('data-' + lang);
-    });
-  });
-</script>
+<script src="/i18n.js" defer></script>
 </body>
 </html>
