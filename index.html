@@ -182,30 +182,60 @@
     text-align: center;
   }
   .feature strong { display: block; margin-bottom: 6px; font-size: 1.05rem; }
-  .pricing-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 20px;
-    margin-top: 20px;
-  }
   .price-card {
     background: #fff;
-    border: 1px solid var(--border);
+    border: 2px solid var(--yellow-dark);
     border-radius: 16px;
     padding: 28px 24px;
     text-align: center;
-    position: relative;
+    max-width: 720px;
+    margin: 20px auto 0;
   }
-  .price-card.featured {
-    border: 2px solid var(--yellow-dark);
-    transform: scale(1.02);
-  }
-  .price {
-    font-size: 2.4rem;
-    font-weight: 800;
+  .trial-title {
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    line-height: 1.2;
     margin: 12px 0;
+    font-weight: 800;
   }
-  .price span { font-size: 1rem; font-weight: 500; color: var(--gray); }
+  .plan-prices {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px 26px;
+    margin: 18px 0 12px;
+  }
+  .plan-price { min-width: 180px; }
+  .plan-price strong {
+    display: block;
+    color: #111c35;
+    font-size: clamp(1.9rem, 4vw, 2.5rem);
+    line-height: 1.2;
+    font-weight: 800;
+    unicode-bidi: isolate;
+  }
+  .plan-price span, .price-or { font-size: 0.95rem; color: var(--gray); }
+  .pricing-currency {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 14px;
+    font-size: .9rem;
+  }
+  .pricing-currency select {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    background: var(--light);
+    font: inherit;
+    color: var(--dark);
+  }
+  @media (max-width: 500px) {
+    .price-card { padding: 24px 14px; }
+    .plan-prices { flex-direction: column; gap: 12px; }
+  }
   footer {
     text-align: center;
     padding: 40px 20px;
@@ -323,16 +353,29 @@
 <section id="pricing">
   <h2 data-en="Simple Pricing for Managers" data-es="Precios simples para gerentes">Simple Pricing for Managers</h2>
   <p class="section-sub" data-en="No markup on wages. Pay for access to the local board of workers." data-es="Sin margen sobre salarios. Paga por acceso al tablero local de trabajadores.">No markup on wages. Pay for access to the local board of workers.</p>
-  <div class="pricing-grid">
-    <div class="price-card featured">
-      <h3 data-en="Manager Access" data-es="Acceso de gerente">Manager Access</h3>
-      <div class="price">$39<span>/mo</span></div>
-      <p data-en="Unlimited picks. Filter by distance and experience. Ideal for locations with regular call-ins." data-es="Elecciones ilimitadas. Filtra por distancia y experiencia. Ideal para ubicaciones con llamadas regulares.">Unlimited picks. Filter by distance and experience. Ideal for locations with regular call-ins.</p>
+  <div class="price-card">
+    <h3 data-en="Unlimited Manager Access" data-es="Acceso ilimitado para gerentes">Unlimited Manager Access</h3>
+    <p class="trial-title" data-en="30 days free" data-es="30 días gratis">30 days free</p>
+    <p data-en="Then choose monthly or annual access." data-es="Después, elige el acceso mensual o anual.">Then choose monthly or annual access.</p>
+    <div class="plan-prices" aria-live="polite">
+      <div class="plan-price">
+        <strong id="monthly-price">$9.95</strong>
+        <span data-en="per month" data-es="al mes">per month</span>
+      </div>
+      <span class="price-or" data-en="or" data-es="o">or</span>
+      <div class="plan-price">
+        <strong id="annual-price">$99.95</strong>
+        <span data-en="per year" data-es="al año">per year</span>
+      </div>
     </div>
-    <div class="price-card">
-      <h3 data-en="Per-Pick Option" data-es="Opción por elección">Per-Pick Option</h3>
-      <div class="price">$25<span>/pick</span></div>
-      <p data-en="No monthly fee. Pay only when you pick a worker for a shift. Ideal for occasional needs." data-es="Sin tarifa mensual. Paga solo cuando eliges un trabajador para un turno. Ideal para necesidades ocasionales.">No monthly fee. Pay only when you pick a worker for a shift. Ideal for occasional needs.</p>
+    <p data-en="Unlimited picks. No per-pick fees." data-es="Selecciones ilimitadas. Sin cargos por selección.">Unlimited picks. No per-pick fees.</p>
+    <div class="pricing-currency">
+      <label for="pricing-currency" data-en="Currency" data-es="Moneda">Currency</label>
+      <select id="pricing-currency" aria-label="Currency">
+        <option value="USD">USD ($)</option>
+        <option value="CAD">CAD (C$)</option>
+        <option value="EUR">EUR (€)</option>
+      </select>
     </div>
   </div>
   <div class="geo-note">
@@ -392,6 +435,32 @@
   <p style="margin-top:8px;">Direct matching. No high staffing markups.</p>
 </footer>
 
+<script>
+(() => {
+  const select = document.getElementById('pricing-currency');
+  const valid = ['USD', 'CAD', 'EUR'];
+  const eu = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' '));
+  const symbols = { USD: '$', CAD: 'C$', EUR: '€' };
+  const region = (() => { try { return new Intl.Locale(navigator.language).region; } catch { return undefined; } })();
+  let preferred;
+  try { preferred = localStorage.getItem('sickpick-pricing-currency'); } catch {}
+  select.value = valid.includes(preferred) ? preferred : region === 'CA' ? 'CAD' : eu.has(region) ? 'EUR' : 'USD';
+  function updatePrices() {
+    const currency = select.value;
+    const language = window.spLanguage?.() || navigator.language || 'en';
+    const format = new Intl.NumberFormat(language, { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const formatAmount = amount => format.formatToParts(amount).map(part => part.type === 'currency' ? symbols[currency] : part.value).join('');
+    document.getElementById('monthly-price').textContent = formatAmount(9.95);
+    document.getElementById('annual-price').textContent = formatAmount(99.95);
+  }
+  select.addEventListener('change', () => {
+    try { localStorage.setItem('sickpick-pricing-currency', select.value); } catch {}
+    updatePrices();
+  });
+  window.addEventListener('sickpick-language', updatePrices);
+  updatePrices();
+})();
+</script>
 <script src="/i18n.js" defer></script>
 </body>
 </html>
