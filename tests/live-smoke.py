@@ -1,5 +1,7 @@
 """Opt-in live smoke test. Creates clearly labeled synthetic accounts, then deletes them."""
-import os, sys, uuid, secrets, requests
+import os, sys, uuid, secrets, json
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 from datetime import datetime, timedelta, timezone
 
 if os.environ.get("SICKPICK_TEST_LIVE") != "1":
@@ -12,13 +14,20 @@ def call(path, method="GET", data=None, token=None, expect=200, label=None):
     headers = {"Origin": origin}
     if token:
         headers["Authorization"] = "Bearer " + token
-    r = requests.request(method, base+path, json=data, headers=headers, timeout=95)
-    if r.status_code != expect:
-        raise RuntimeError(f"{label or path}: HTTP {r.status_code}, expected {expect}")
+    if data is not None:
+        headers["Content-Type"]="application/json"
+    req=Request(base+path, data=json.dumps(data).encode() if data is not None else None, headers=headers, method=method)
+    try:
+        r=urlopen(req,timeout=95)
+    except HTTPError as e:
+        r=e
+    if r.status != expect:
+        raise RuntimeError(f"{label or path}: HTTP {r.status}, expected {expect}")
+    body=r.read()
     if r.headers.get("Access-Control-Allow-Origin") != origin:
         raise RuntimeError(f"{label or path}: website origin not allowed")
     print("PASS", label or method+" "+path, flush=True)
-    return r.json() if r.content and "application/json" in r.headers.get("Content-Type","") else None
+    return json.loads(body) if body and "application/json" in r.headers.get("Content-Type","") else None
 
 def make(role):
     email = f"sickpick-qa-{tag}-{role}@example.invalid"
