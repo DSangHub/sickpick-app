@@ -1,0 +1,45 @@
+/* Shared, intentionally faint workplace photography for every public page. */
+html {
+  background-color: #faf8f3;
+}
+body {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background: transparent;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #faf8f3;
+  background-image:
+    linear-gradient(rgba(250, 248, 243, .80), rgba(250, 248, 243, .86)),
+    url("/assets/workplace-wide.webp");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+/* Keep navigation and content cards readable over the scene. */
+header { background-color: rgba(255,255,255,.97); }
+body #employer-cta, body #community {
+  background-color: rgba(255,248,225,.84) !important;
+}
+/* Portal's main cards are slightly translucent; individual form fields and
+   action cards retain solid surfaces and unchanged interactive controls. */
+body #auth, body #dash {
+  background-color: rgba(255,255,255,.82);
+}
+@media (max-width: 760px), (orientation: portrait) {
+  body::before {
+    background-image:
+      linear-gradient(rgba(250, 248, 243, .81), rgba(250, 248, 243, .87)),
+      url("/assets/workplace-mobile.webp");
+    background-position: center;
+  }
+}
+@media print {
+  body::before { display: none; }
+}
