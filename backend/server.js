@@ -1,6 +1,7 @@
 import express from 'express';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
+import {pickTranslations,catalogComplete,fillCatalog} from './translation-catalog.js';
 import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -57,30 +58,97 @@ app.get('/api/nearby',auth,async(req,res)=>{const lat=Number(req.query.lat),lon=
 const catalog=JSON.parse(readFileSync(new URL('./ui-catalog.json',import.meta.url),'utf8'));
 const catalogVersion=hash(JSON.stringify(catalog)).slice(0,16);
 await db.query('CREATE TABLE IF NOT EXISTS ui_translations(language text NOT NULL,version text NOT NULL,translations jsonb NOT NULL,PRIMARY KEY(language,version))');
-const translating=new Map(), cooldown=new Map();
-app.get('/api/ui-language/:language',rateLimit({windowMs:60000,limit:12}),async(req,res)=>{
+// Complete catalogs remain versioned in PostgreSQL. Reuse exact unchanged
+// source strings from older versions instead of retranslating all 146 labels.
+const translating=new Map(), drafts=new Map(), cooldown=new Map();
+const translationRetrySeconds=8;
+async function translateUIBatch(language,items){
+  const r=await fetch('https://api.openai.com/v1/chat/completions',{
+    method:'POST',
+    headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},
+    body:JSON.stringify({
+      model:process.env.OPENAI_MODEL||'gpt-4.1-mini',
+      response_format:{type:'json_object'},
+      messages:[
+        {role:'system',content:'Translate the fixed SickPick interface labels into the requested language. Return JSON only: {"translations":{"t0":"translation","t1":"translation"}}. Use exactly the provided IDs as keys, including for short labels. Translate every requested item. Preserve names, numerical amounts, currencies and URLs. Do not add HTML, explanatory text or claims.'},
+        {role:'user',content:JSON.stringify({language:catalog.languages[language],items})}
+      ],
+      max_completion_tokens:4500
+    }),signal:AbortSignal.timeout(25000)
+  });
+  if(!r.ok)throw Error('Translation upstream '+r.status);
+  const out=await r.json();
+  return JSON.parse(out.choices?.[0]?.message?.content||'{}');
+}
+const saveCatalog=(language,translations)=>db.query(
+  'INSERT INTO ui_translations(language,version,translations) VALUES($1,$2,$3) ON CONFLICT(language,version) DO UPDATE SET translations=EXCLUDED.translations',
+  [language,catalogVersion,JSON.stringify(translations)]
+);
+function completeCatalog(res,language,translations){
+  res.set('Cache-Control','public,max-age=86400');
+  return res.json({language,version:catalogVersion,complete:true,translations});
+}
+function pendingCatalog(res,language,draft){
+  res.set('Cache-Control','no-store').set('Retry-After',String(translationRetrySeconds));
+  return res.status(202).json({language,version:catalogVersion,complete:false,retryAfter:translationRetrySeconds,translations:pickTranslations(catalog.strings,draft)});
+}
+app.get('/api/ui-language/:language',rateLimit({windowMs:60000,limit:20}),async(req,res)=>{
   const language=req.params.language;
   if(!Object.hasOwn(catalog.languages,language))return res.status(400).json({error:'Unsupported language'});
-  if(language==='en'||language==='es')return res.json({language,translations:language==='es'?catalog.es:{}});
+  if(language==='en'||language==='es')return completeCatalog(res,language,language==='es'?catalog.es:{});
   const cached=await db.query('SELECT translations FROM ui_translations WHERE language=$1 AND version=$2',[language,catalogVersion]);
-  if(cached.rows.length){res.set('Cache-Control','public,max-age=86400');return res.json({language,translations:cached.rows[0].translations});}
-  if(!process.env.OPENAI_API_KEY)return res.status(503).json({error:'Translation unavailable'});
-  if((cooldown.get(language)||0)>Date.now())return res.status(503).json({error:'Translation temporarily unavailable'});
-  if(!translating.has(language)){
-    if(translating.size>=3)return res.status(503).json({error:'Translation busy; retry shortly'});
-    const task=(async()=>{
-      const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+process.env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4.1-mini',response_format:{type:'json_object'},messages:[{role:'system',content:'Translate the fixed SickPick interface strings into the requested language. Output JSON only, with a translations array in exactly the same order and length as strings. Translate each item, including short status labels. Keep brand names, numeric amounts, currency abbreviations, and URLs intact. Never add HTML, commentary or claims.'},{role:'user',content:JSON.stringify({language:catalog.languages[language],strings:catalog.strings})}],max_completion_tokens:16000}),signal:AbortSignal.timeout(80000)});
-      if(!r.ok)throw Error('Translation upstream '+r.status);
-      const out=await r.json(), values=JSON.parse(out.choices[0].message.content).translations;
-      if(!Array.isArray(values)||values.length!==catalog.strings.length||!values.every(v=>typeof v==='string'&&v.trim()&&v.length<2500))throw Error('Invalid translation catalog');
-      const translations=Object.fromEntries(catalog.strings.map((k,i)=>[k,values[i]]));
-      await db.query('INSERT INTO ui_translations(language,version,translations) VALUES($1,$2,$3) ON CONFLICT(language,version) DO NOTHING',[language,catalogVersion,JSON.stringify(translations)]);
-      return translations;
-    })();
-    translating.set(language,task);
-    task.catch(()=>cooldown.set(language,Date.now()+300000)).finally(()=>translating.delete(language));
+  if(cached.rows.length&&catalogComplete(catalog.strings,cached.rows[0].translations)){
+    return completeCatalog(res,language,pickTranslations(catalog.strings,cached.rows[0].translations));
   }
-  try{const translations=await translating.get(language);res.set('Cache-Control','public,max-age=86400');res.json({language,translations});}catch(err){console.error('UI translation:',err.message);res.status(503).json({error:'Translation unavailable'});}
+  // Keep partial progress in memory, bounded to supported languages, and
+  // combine it with translations for unchanged strings from prior versions.
+  let draft=drafts.get(language);
+  if(!draft){
+    const prior=await db.query('SELECT translations FROM ui_translations WHERE language=$1 AND version<>$2 LIMIT 8',[language,catalogVersion]);
+    // Check again after the await to avoid replacing a concurrently created draft.
+    draft=drafts.get(language);
+    if(!draft){
+      draft=Object.create(null);
+      for(const row of prior.rows)Object.assign(draft,pickTranslations(catalog.strings,row.translations));
+      if(cached.rows.length)Object.assign(draft,pickTranslations(catalog.strings,cached.rows[0].translations));
+      drafts.set(language,draft);
+    }
+  }
+  if(catalogComplete(catalog.strings,draft)){
+    const translations=pickTranslations(catalog.strings,draft);
+    await saveCatalog(language,translations);
+    drafts.delete(language);
+    return completeCatalog(res,language,translations);
+  }
+  if(!process.env.OPENAI_API_KEY){
+    res.set('Cache-Control','no-store');
+    return res.status(503).json({language,complete:false,translations:pickTranslations(catalog.strings,draft),error:'Translation unavailable'});
+  }
+  let task=translating.get(language);
+  if(!task && translating.size<2 && (cooldown.get(language)||0)<=Date.now()){
+    task=fillCatalog({
+      strings:catalog.strings,draft,
+      translate:items=>translateUIBatch(language,items),
+      batchSize:24,concurrency:2,attempts:3
+    }).then(async translations=>{
+      await saveCatalog(language,translations);
+      drafts.delete(language);
+      cooldown.delete(language);
+      return translations;
+    }).catch(err=>{
+      console.error('UI translation '+language+':',err.message);
+      cooldown.set(language,Date.now()+30000);
+      return null;
+    }).finally(()=>translating.delete(language));
+    translating.set(language,task);
+  }
+  // Updated browsers poll; they never hold the HTTP request open during model work.
+  // Older callers get a short compatibility window and then the same 202 response.
+  if(req.query.async!=='1' && task){
+    const result=await Promise.race([task,new Promise(resolve=>setTimeout(()=>resolve(null),10000))]);
+    if(result && !res.destroyed)return completeCatalog(res,language,result);
+  }
+  if(!res.destroyed)return pendingCatalog(res,language,draft);
 });
 // Self-service account deletion, also permits cleanup of synthetic test accounts.
 // Protect confirmed upcoming work by requiring acknowledgement through authenticated request.
@@ -97,4 +165,3 @@ app.delete('/api/account',auth,async(req,res)=>{
 });
 app.use((err,req,res,next)=>{console.error(err.code||err.name);res.status(500).json({error:'Server error'});});
 app.listen(process.env.PORT||3000,'0.0.0.0');
-

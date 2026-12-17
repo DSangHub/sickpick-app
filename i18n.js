@@ -42,13 +42,42 @@ window.SP_ES={"Community Forum": "Foro comunitario", "Called in sick? Pick the r
     document.documentElement.lang=lang;document.documentElement.dir=['ar','fa','he','ur'].includes(lang)?'rtl':'ltr';
     if(lang==='en'||lang==='es'){dict=lang==='es'?ES:{};notice.textContent='';apply();window.dispatchEvent(new Event('sickpick-language'));return}
     notice.textContent='Translating interface…';dict={};apply();
-    try{
-      const r=await fetch('https://sickpick-api-production.up.railway.app/api/ui-language/'+encodeURIComponent(lang),{signal:AbortSignal.timeout(90000)});
-      if(!r.ok)throw Error('Translation unavailable');
-      const data=await r.json();if(g!==generation)return;
-      if(data.language!==lang||!data.translations||typeof data.translations!=='object')throw Error('Invalid translation');
-      dict=data.translations;notice.textContent='';apply();
-    }catch(e){if(g!==generation)return;dict={};notice.textContent='Language unavailable. Showing English.';apply();document.documentElement.lang='en';document.documentElement.dir='ltr'}
+    // Use quick, non-blocking status requests. Previously translated labels can
+    // appear immediately; a catalog still being generated returns HTTP 202.
+    const deadline=Date.now()+180000;
+    let complete=false;
+    while(g===generation && Date.now()<deadline){
+      let retry=8;
+      try{
+        const r=await fetch('https://sickpick-api-production.up.railway.app/api/ui-language/'+encodeURIComponent(lang)+'?async=1',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+        if(g!==generation)return;
+        if(r.status===200||r.status===202||r.status===503){
+          const data=await r.json();
+          if(g!==generation)return;
+          if(data.language===lang&&data.translations&&typeof data.translations==='object'&&!Array.isArray(data.translations)){
+            dict=Object.assign(Object.create(null),dict,data.translations);
+            apply();window.dispatchEvent(new Event('sickpick-language'));
+          }
+          if(r.status===200&&data.language===lang&&data.translations&&typeof data.translations==='object'&&data.complete!==false){
+            complete=true;notice.textContent='';break;
+          }
+          retry=Math.max(8,Math.min(30,Number(data.retryAfter)||8));
+          if(r.status===503)retry=15;
+        }else if(r.status===429){
+          retry=15;
+        }else if(r.status>=400&&r.status<500){
+          break;
+        }
+      }catch(e){if(g!==generation)return;retry=10}
+      if(g!==generation)return;
+      await new Promise(resolve=>setTimeout(resolve,Math.min(retry*1000,Math.max(0,deadline-Date.now()))));
+    }
+    if(g!==generation)return;
+    if(!complete){
+      if(Object.keys(dict).length)notice.textContent='Some translations are still unavailable. Try again shortly.';
+      else{notice.textContent='Language unavailable. Showing English.';document.documentElement.lang='en';document.documentElement.dir='ltr'}
+      apply();
+    }
     window.dispatchEvent(new Event('sickpick-language'));
   }
   select.addEventListener('change',()=>change(select.value));change(lang);
