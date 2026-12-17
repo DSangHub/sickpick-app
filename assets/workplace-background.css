@@ -50,3 +50,31 @@ body #auth, body #dash {
 @media print {
   body::before { display: none; }
 }
+
+/* Visible language shortcuts supplement the complete language menu. */
+.sp-quick-languages {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+.sp-quick-languages button {
+  appearance: none;
+  font: 600 .82rem/1.2 system-ui, sans-serif;
+  color: #1a1a1a;
+  background: #fff;
+  border: 1px solid #d5d1c5;
+  border-radius: 18px;
+  padding: 8px 10px;
+  min-height: 36px;
+  margin: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sp-quick-languages button[aria-pressed="true"] {
+  background: #ffd54f;
+  border-color: #ba8900;
+}
+.sp-quick-languages button:hover { border-color: #ba8900; }
+.sp-quick-languages button:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }

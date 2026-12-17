@@ -20,7 +20,7 @@ window.SP_ES={"Community Forum": "Foro comunitario", "Called in sick? Pick the r
   if(!select)return;
   for(const [code,label] of Object.entries(LANGS)){const o=document.createElement('option');o.value=code;o.textContent=label;select.append(o)}
   select.value=lang;
-  const notice=document.createElement('small');notice.setAttribute('role','status');notice.style.display='block';select.after(notice);
+  const notice=document.createElement('small');notice.setAttribute('role','status');notice.style.display='block';(select.closest('label')||select).after(notice);
   const marked=[...document.querySelectorAll('[data-en]')];
   for(const el of marked){
     const original=el.getAttribute('data-en');
@@ -35,9 +35,27 @@ window.SP_ES={"Community Forum": "Foro comunitario", "Called in sick? Pick the r
   }
   for(const el of document.querySelectorAll('[alt],[placeholder],[aria-label]'))for(const att of ['alt','placeholder','aria-label'])if(el.hasAttribute(att))window.spAttr(el,att,el.getAttribute(att));
   const title=document.querySelector('title');if(title)bind(title,base(title.textContent),v=>title.textContent=v);
+  // Quick language choices share the same selection and saved preference as the full menu.
+  const quick=document.createElement('div');
+  quick.className='sp-quick-languages';
+  quick.setAttribute('role','group');
+  window.spAttr(quick,'aria-label','Language');
+  const quickButtons=new Map();
+  for(const code of ['en','es','fr','de','nl']){
+    const button=document.createElement('button');
+    button.type='button';
+    button.lang=code;
+    button.textContent=LANGS[code];
+    button.setAttribute('aria-pressed',String(lang===code));
+    button.addEventListener('click',()=>change(code));
+    quickButtons.set(code,button);
+    quick.append(button);
+  }
+  notice.before(quick);
   async function change(next){
     next=normalize(next);if(!supports(next))next='en';
     const g=++generation;lang=next;select.value=lang;
+    for(const [code,button] of quickButtons)button.setAttribute('aria-pressed',String(code===lang));
     try{localStorage.setItem('sickpick-language',lang)}catch{}
     document.documentElement.lang=lang;document.documentElement.dir=['ar','fa','he','ur'].includes(lang)?'rtl':'ltr';
     if(lang==='en'||lang==='es'){dict=lang==='es'?ES:{};notice.textContent='';apply();window.dispatchEvent(new Event('sickpick-language'));return}
