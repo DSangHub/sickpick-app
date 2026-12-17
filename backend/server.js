@@ -1,4 +1,5 @@
 import express from 'express';
+import {registerBusinessAds} from './business-ads.js';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
 import {pickTranslations,catalogComplete,fillCatalog} from './translation-catalog.js';
@@ -53,6 +54,8 @@ app.put('/api/location',auth,async(req,res)=>{const {lat,lon}=req.body;if(!valid
 app.delete('/api/location',auth,async(req,res)=>{await db.query('UPDATE profiles SET latitude=NULL,longitude=NULL WHERE account_id=$1',[req.account.id]);res.sendStatus(204);});
 app.put('/api/openings/:id/location',auth,employerOnly,async(req,res)=>{const {lat,lon}=req.body;if(!validGeo(lat,lon)||!/^\d+$/.test(req.params.id))return res.sendStatus(400);const r=await db.query('UPDATE openings SET latitude=$3,longitude=$4 WHERE id=$1 AND employer_id=$2',[req.params.id,req.account.id,lat,lon]);res.sendStatus(r.rowCount?204:404);});
 app.get('/api/nearby',auth,async(req,res)=>{const lat=Number(req.query.lat),lon=Number(req.query.lon),km=Number(req.query.km);if(req.query.lat==null||req.query.lon==null||!validGeo(lat,lon)||!Number.isFinite(km)||km<1||km>100)return res.sendStatus(400);const distance="6371*acos(least(1,greatest(-1,sin(radians($1::float8))*sin(radians(latitude))+cos(radians($1::float8))*cos(radians(latitude))*cos(radians(longitude-$2::float8)))))";const source=req.account.role==='employer'?"SELECT a.id,a.name,p.occupation,p.city,p.skills,p.latitude,p.longitude FROM profiles p JOIN accounts a ON a.id=p.account_id WHERE a.role='worker' AND p.available AND a.country=(SELECT country FROM accounts WHERE id=$4)":"SELECT o.id,o.title,o.city,o.starts,o.ends,o.pay,o.currency,o.latitude,o.longitude FROM openings o JOIN accounts a ON a.id=o.employer_id WHERE o.status='open' AND o.starts>now() AND a.country=(SELECT country FROM accounts WHERE id=$4)";const r=await db.query("SELECT * FROM (SELECT q.*, "+distance+" AS distance_km FROM ("+source+") q WHERE latitude IS NOT NULL AND longitude IS NOT NULL) d WHERE distance_km<=$3 ORDER BY distance_km LIMIT 100",[lat,lon,km,req.account.id]);res.json(r.rows.map(({latitude,longitude,...row})=>({...row,distance_km:Math.round(row.distance_km)})));});
+
+await registerBusinessAds(app,db,auth,employerOnly,['US','CA',...eu],rateLimit({windowMs:60000,limit:6}));
 
 // Public localization accepts only a finite, server-owned catalog and supported language codes.
 const catalog=JSON.parse(readFileSync(new URL('./ui-catalog.json',import.meta.url),'utf8'));

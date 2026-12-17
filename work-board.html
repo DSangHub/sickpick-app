@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work Bulletin Board — SickPick</title>
+<link rel="stylesheet" href="/assets/workplace-background.css">
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;color:#222;margin:0;padding:0 18px 36px}
+header{max-width:1100px;margin:0 auto;padding:18px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:transparent!important}
+header a{color:#222;font-weight:800;text-decoration:none;font-size:1.35rem;margin-inline-end:auto}
+main{max-width:1000px;margin:0 auto}h1{font-size:clamp(1.8rem,4.5vw,2.7rem);line-height:1.1;margin:0 0 12px}
+.intro,.search,.ad-card{background:rgba(255,255,255,.95);border:1px solid #e2ded3;border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 3px 12px #1a1a1a08}
+.intro{border-color:#efcc52}.intro p{margin:0 0 12px}.title-line{display:flex;align-items:start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn,button{background:#ffd54f;color:#222;border:1px solid #e0b900;border-radius:10px;padding:10px 15px;font:600 .95rem system-ui;cursor:pointer;text-decoration:none;display:inline-block;max-width:100%}
+button.secondary{background:#fff;border-color:#c8c4ba}button:disabled{opacity:.6;cursor:wait}select,input{font:inherit;background:#fff;border:1px solid #c8c4ba;border-radius:8px;padding:9px;max-width:100%;width:100%}
+header select{width:auto}label{display:grid;gap:4px;font-weight:600}header label{display:inline-flex;align-items:center;gap:8px}.search-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-bottom:12px}.hint{color:#545454;font-size:.9rem;margin:10px 0 0}
+#ads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}.ad-card{margin:0;display:flex;flex-direction:column;gap:8px}.ad-card h2{font-size:1.3rem;margin:0;overflow-wrap:anywhere}.ad-card p{margin:0;overflow-wrap:anywhere}.ad-card .btn{align-self:flex-start;margin-top:auto}.badge{background:#fff0bc;color:#554000;font-weight:650;border-radius:20px;padding:4px 10px;align-self:flex-start}.business{font-weight:650}.muted{color:#5a5a5a}.footer{font-size:.9rem;color:#444;margin-top:25px}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #1a1a1a;outline-offset:2px}
+@media(max-width:600px){.intro,.search,.ad-card{padding:16px}header{gap:8px}}
+</style>
+</head>
+<body>
+<header><a href="/">SickPick.org</a><label for="sp-language">Language</label><select id="sp-language" aria-label="Language"></select></header>
+<main>
+<section class="intro"><div class="title-line"><div><h1>Work Bulletin Board</h1><p>Find full-time and part-time opportunities posted by local businesses.</p></div><a class="btn" href="/portal.html#business-ad">Place a free job ad</a></div><p>Can't find applicants here? Place an ad for free.</p><p class="hint">Sign in as an employer to publish an ad.</p></section>
+<form class="search" id="search"><div class="search-grid"><label>Country<select name="country" id="country"></select></label><label>Search by city<input name="city" maxlength="120"></label><label>Search radius (0–25)<input name="range" type="number" value="25" min="0" max="25" step="1" required></label><label>Distance unit<select name="unit"><option value="mi">Miles</option><option value="km">Kilometres</option></select></label></div><div class="actions"><button type="submit">Search job ads</button><button type="button" class="secondary" id="nearby">Find nearby job ads</button></div><p class="hint">Nearby search uses approximate location and each business's recruiting range.</p></form>
+<p id="boardStatus" role="status"></p><section id="ads" aria-live="polite"></section>
+<p class="footer">Job ads are independent of SickPick shift matching. Verify the employer before applying; never pay to apply.</p>
+</main>
+<script src="/i18n.js"></script>
+<script src="/work-board.js"></script>
+</body></html>
