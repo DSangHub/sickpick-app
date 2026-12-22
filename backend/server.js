@@ -1,4 +1,5 @@
 import express from 'express';
+import {registerAnalytics} from './analytics.js';
 import {registerBusinessAds} from './business-ads.js';
 import pg from 'pg';
 import {readFileSync} from 'node:fs';
@@ -166,5 +167,6 @@ app.delete('/api/account',auth,async(req,res)=>{
   await client.query('DELETE FROM accounts WHERE id=$1',[req.account.id]);
   await client.query('COMMIT');res.sendStatus(204);}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 });
+await registerAnalytics(app,db,{textParser:express.text({type:'text/plain',limit:'2kb'}),ingestLimit:rateLimit({windowMs:60000,limit:50}),reportLimit:rateLimit({windowMs:60000,limit:12})});
 app.use((err,req,res,next)=>{console.error(err.code||err.name);res.status(500).json({error:'Server error'});});
 app.listen(process.env.PORT||3000,'0.0.0.0');

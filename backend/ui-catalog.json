@@ -235,7 +235,11 @@
     "Too many active ads. Close an existing ad before publishing another.",
     "Distance",
     "Use an HTTPS link to your business or application page.",
-    "Work Bulletin Board — SickPick"
+    "Work Bulletin Board — SickPick",
+    "Allow optional website analytics? SickPick counts visits, clicks and approximate countries to improve the site. No names or emails are collected.",
+    "Allow analytics",
+    "No thanks",
+    "Analytics preferences"
   ],
   "es": {
     "Community Forum": "Foro comunitario",
@@ -427,6 +431,10 @@
     "Too many active ads. Close an existing ad before publishing another.": "Demasiados anuncios activos. Cierra un anuncio existente antes de publicar otro.",
     "Distance": "Distancia",
     "Use an HTTPS link to your business or application page.": "Usa un enlace HTTPS a tu empresa o página de solicitud.",
-    "Work Bulletin Board — SickPick": "Tablero de empleos — SickPick"
+    "Work Bulletin Board — SickPick": "Tablero de empleos — SickPick",
+    "Allow optional website analytics? SickPick counts visits, clicks and approximate countries to improve the site. No names or emails are collected.": "¿Permitir estadísticas opcionales del sitio? SickPick cuenta visitas, clics y países aproximados para mejorar el sitio. No se recopilan nombres ni correos.",
+    "Allow analytics": "Permitir estadísticas",
+    "No thanks": "No, gracias",
+    "Analytics preferences": "Preferencias de estadísticas"
   }
 }
